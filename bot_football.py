@@ -207,6 +207,9 @@ def translate_pt_es(text: str) -> str:
 #          LÓGICA DE TRANSFORMACIÓN
 # ─────────────────────────────────────────
 
+# Menciones y enlaces ajenos (con las barras "||" que suelen precederlos)
+PROMO_RE = re.compile(r'(?:\|+\s*)?(?:(?:https?://|t\.me/)\S+|@\w+)', re.IGNORECASE)
+
 def transform_message(text: str) -> str | None:
     text = translate_pt_es(text)
     lines = text.strip().splitlines()
@@ -218,10 +221,11 @@ def transform_message(text: str) -> str | None:
     score_line = scorer_line = assist_line = hashtag_line = global_line = None
 
     for line in lines:
-        s = line.strip()
+        s = PROMO_RE.sub("", line).strip()
         if re.search(r'\d+\s*[xX×]\s*\d+', s) and not s.startswith("🏆") and not s.startswith("#"):
             score_line = s
-        if s.startswith("⚽"):
+        # Se ignoran las líneas ⚽ que quedan vacías tras quitar la promo
+        if s.startswith("⚽") and re.search(r"\w", s):
             scorer_line = s
         if s.startswith("🅰"):
             assist_line = s
@@ -429,6 +433,7 @@ async def handle_incoming_message(update: Update, context: ContextTypes.DEFAULT_
     if not original_text.strip():
         return
 
+    logger.info(f"[ORIGINAL] {original_text!r}")
     transformed = transform_message(original_text)
     if transformed is None:
         return
